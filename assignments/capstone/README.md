@@ -43,3 +43,9 @@ file DB vẫn còn (đã có trong `.gitignore`).
 1. Sau bài này agent đã sống qua restart. Nó đã chạy được **2 replica** sau load balancer chưa? Còn thiếu gì?
 2. Trạng thái chờ duyệt đang nằm ở hai nơi (task store của A2A và bảng `pending_approvals`). Có cách nào chỉ dùng một nơi? Đánh đổi là gì?
 3. Nếu bên trong agent là một graph LangGraph (R3), bạn nối `task_id` của A2A với `thread_id` của LangGraph thế nào?
+
+### Trả lời
+
+1. Bài này kiểm chứng restart trên cùng file SQLite. Hai replica cần một kho dữ liệu dùng chung cho task và phê duyệt, cùng cơ chế nhận quyền xử lý một quyết định trên mỗi task, chẳng hạn cập nhật trạng thái có điều kiện trong transaction. Dịch vụ thanh toán vẫn cần giữ idempotency key đủ lâu hoặc hỗ trợ đối soát.
+2. Có thể lưu payload chờ duyệt trong metadata của task và đọc qua cùng task store. Nếu cập nhật payload và trạng thái trong một transaction, agent tránh được tình huống hai bản ghi lệch nhau khi crash. Đổi lại, payload nghiệp vụ phụ thuộc schema và vòng đời của task, và phải kiểm soát trường nào được trả về qua A2A.
+3. Khi tạo task, tạo một `thread_id` tất định từ danh tính người dùng và `task_id` do server cấp, ví dụ `<user_id>:<task_id>`. Lưu ánh xạ cùng task và dùng đúng ID đó khi gọi `Command(resume=...)`. Kiểm tra người gửi có quyền duyệt task trước khi resume graph.

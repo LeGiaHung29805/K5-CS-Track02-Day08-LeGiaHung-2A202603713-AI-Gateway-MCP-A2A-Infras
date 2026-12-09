@@ -47,6 +47,12 @@ Chạy tay sau khi làm xong: `python durable.py` (mô phỏng crash ở bước
 2. Bạn deploy bản mới đổi thứ tự hai bước trong lúc còn run cũ đang dở. Chuyện gì xảy ra? Temporal xử lý bằng cách nào (gợi ý: workflow versioning / patching)?
 3. Chỉ ra chính xác thời điểm crash khiến `charge_card` bị gọi **hai lần** dù đã có journal.
 
+**Trả lời**
+
+1. Kết quả từ đồng hồ, số ngẫu nhiên hoặc truy vấn DB có thể đổi giữa lần đầu và lúc replay. Đưa lời gọi qua `step` để ghi kết quả và đọc lại đúng giá trị cũ. Nhờ vậy nhánh điều khiển của workflow vẫn nhất quán.
+2. Nếu bước đã ghi ở vị trí đó mang tên khác, run hiện tại báo `NonDeterminismError`. Temporal có thể giữ run cũ trên bản worker tương thích hoặc dùng `workflow.patched()` để phát lại nhánh cũ theo event history. [Versioning trong Temporal Python SDK](https://docs.temporal.io/develop/python/workflows/versioning)
+3. Cửa sổ lỗi bắt đầu khi API thanh toán đã ghi nhận giao dịch và kết thúc khi kết quả của `charge_card` được commit vào journal. Nếu worker chết trong khoảng đó, replay thấy bước chưa có bản ghi và gọi API lại.
+
 ---
 
 ## R2 — Idempotency ledger & đối soát (15 điểm)
@@ -75,6 +81,12 @@ mạng lỗi **trước** khi gọi API; mở lại ledger từ file như proces
 1. Vì sao phải ghi `pending` **trước** khi gọi API? Nếu ghi sau thì crash ở đâu làm hỏng?
 2. API của đối tác không có `find_by_reference`. Bạn còn cách nào để đối soát?
 3. Vì sao "cùng key, khác số tiền" phải là lỗi chứ không lặng lẽ trả kết quả cũ?
+
+**Trả lời**
+
+1. Bản ghi `pending` đã commit cho lần retry biết có yêu cầu đang dở và cần đối soát. Nếu ghi sau, worker có thể chết ngay sau khi API đã hoàn tiền. Khi đó ledger trống và lần thử lại có thể gửi một yêu cầu hoàn tiền mới sau khi TTL của API hết hạn.
+2. Có thể dùng webhook giao dịch, báo cáo đối soát hoặc lịch sử giao dịch có cùng mã tham chiếu của mình. Nếu đối tác thiếu dữ liệu để ghép chắc chắn, giữ giao dịch ở `pending` và chuyển sang đối soát thủ công.
+3. Một key xác định một yêu cầu với mã đơn và số tiền cụ thể. Trả kết quả cũ cho số tiền mới sẽ che giấu xung đột và báo sai số tiền thực tế đã hoàn.
 
 ---
 
@@ -106,3 +118,9 @@ sau khi API đã hoàn tiền — graph được chạy tiếp bằng `graph.inv
 1. Đặt `notifier.send` ngay trước `interrupt()` trong node `approval` thì test nào hỏng, vì sao?
 2. Checkpoint của LangGraph lưu **sau** mỗi node. Vậy ai bảo vệ việc hoàn tiền khi worker chết giữa node `refund`?
 3. So sánh cách R1 (journal theo bước) và LangGraph (checkpoint theo node) chia ranh giới "đã xong".
+
+**Trả lời**
+
+1. Test duyệt qua restart sẽ thấy thông báo lặp. `Command(resume=...)` chạy lại node `approval` từ đầu nên lệnh gửi đặt trước `interrupt()` sẽ chạy thêm lần nữa. Đặt nó trong node `notify` để checkpoint ghi nhận node đó đã hoàn thành trước khi chờ duyệt. [Interrupts trong LangGraph](https://docs.langchain.com/oss/python/langgraph/interrupts#rules-of-interrupts)
+2. Node `refund` gửi lại cùng key `<thread_id>:refund`. API thanh toán dùng key đó để trả giao dịch đã có khi node chạy lại. Nếu API quên key sau TTL, cần đối soát như R2.
+3. R1 hoàn tất một `step` khi kết quả JSON của vị trí đó đã được commit. LangGraph lưu trạng thái graph tại ranh giới thực thi các node. Khi resume một node đã interrupt, node đó chạy lại từ đầu. Side effect xảy ra trước khi ghi bền vẫn cần cơ chế chống lặp phù hợp với dịch vụ bên ngoài.

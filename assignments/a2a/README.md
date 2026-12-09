@@ -57,6 +57,11 @@ Chạy tay: `python shipping_agent.py` rồi mở `http://127.0.0.1:9101/.well-k
 1. "Không tìm thấy vận đơn" là `FAILED` hay `REJECTED`? Còn "yêu cầu hoàn tiền gửi nhầm cho agent vận chuyển"? Agent gọi tới nên xử lý hai trường hợp này khác nhau thế nào?
 2. Vì sao artifact cần data part JSON, không chỉ một câu văn?
 
+**Trả lời**
+
+1. Mã vận đơn hợp lệ nhưng tra không ra là `FAILED`. Agent CSKH có thể kiểm tra mã với khách hoặc tra lại nguồn dữ liệu. Yêu cầu hoàn tiền gửi nhầm là `REJECTED`. Agent CSKH chuyển yêu cầu sang agent có skill hoàn tiền.
+2. Data part cho phép client đọc trực tiếp `tracking_id`, `status`, `location` và `eta` để hiển thị hoặc chuyển sang bước tiếp theo. Text part tóm tắt cùng kết quả cho người đọc.
+
 ---
 
 ## A2 — Task nhiều lượt & huỷ task (20 điểm)
@@ -84,6 +89,11 @@ Task kết thúc (xong, lỗi, huỷ) thì xoá session của nó.
 **Câu hỏi thảo luận**
 1. Session đang nằm trong RAM của executor. Chuyện gì xảy ra khi agent restart, hoặc chạy 2 replica sau load balancer? (Bài C giải quyết một nửa vấn đề này.)
 2. Vì sao "nhập sai ngày" để task ở `INPUT_REQUIRED` thay vì `FAILED` ngay?
+
+**Trả lời**
+
+1. Restart làm mất mã vận đơn và số lần nhập sai trong RAM. Với hai replica, lượt đầu và lượt trả lời có thể đến hai process khác nhau. Cần lưu task và session theo `task_id` trong kho dùng chung để replica nào cũng đọc được.
+2. Người dùng có thể sửa ngày trong cùng task và giữ nguyên mã vận đơn đã cung cấp. Agent báo số lần thử còn lại và chỉ chuyển sang `FAILED` khi dùng hết ba lượt.
 
 ---
 
@@ -120,3 +130,37 @@ Chạy agent mẫu bằng tay: `python fixture_agents.py refund-agent 9201`.
 1. Trong production, danh sách URL của registry nằm ở đâu, ai được đăng ký agent vào đó? Liên hệ với admission gate của MCP gateway (4b).
 2. Nếu hai agent cùng cung cấp `shipping.track` (v1 và v2), router nên chọn thế nào thay vì báo lỗi?
 3. Vì sao `reply` phải đi theo `task_owner` mà không tìm lại theo skill?
+
+**Trả lời**
+
+1. Registry có thể là service discovery hoặc danh mục nội bộ do đội vận hành quản lý. Team sở hữu agent đăng ký qua danh tính đã xác thực. Bước duyệt xác minh chủ sở hữu, endpoint và các skill được cấp trước khi đưa card vào registry, tương tự admission gate trong bài 4b.
+2. Registry có thể ghi phiên bản và quy tắc định tuyến rõ ràng. Router chọn phiên bản tương thích với client cho task mới và có thể mở dần lưu lượng sang v2. Task đang chạy tiếp tục dùng agent đã nhận nó.
+3. Agent nhận lượt đầu giữ `task_id`, `context_id` và trạng thái hội thoại. Tra lại theo skill có thể chọn agent khác sau khi registry đổi. `task_owner` giữ lượt trả lời trên đúng task và đúng agent.
+
+## Demo Google ADK với Gemini
+
+Gemini 3.5 Flash-Lite chọn tool trong Google ADK. Tool dùng `AgentRouter` (A3) để khám phá Agent Card và gọi agent tra cứu vận đơn (A1) hoặc agent đổi lịch (A2). Lượt trả lời ngày mới đi qua cùng `task_id`.
+
+Demo đọc `GEMINI_API_KEY` trong `.env` ở gốc repo. Cài phần phụ thuộc của demo từ gốc repo trong môi trường Python 3.13.
+
+```powershell
+python -m pip install -r .\assignments\a2a\a3-router\requirements-adk.txt
+```
+
+Khởi động hai server trong hai cửa sổ PowerShell, từ gốc repo và cùng môi trường Python.
+
+```powershell
+# Cửa sổ 1
+python .\assignments\a2a\a1-agent-card\shipping_agent.py
+# Cửa sổ 2
+python .\assignments\a2a\a2-multi-turn\reschedule_agent.py
+```
+
+Ở cửa sổ thứ ba, chạy lần lượt hai lệnh. Lệnh đổi lịch gửi hai lượt chat trong cùng một phiên.
+
+```powershell
+python .\assignments\a2a\a3-router\adk_client.py
+python .\assignments\a2a\a3-router\adk_client.py "Đổi lịch giao vận đơn VD-1001." "2026-12-20"
+```
+
+Tra cứu mẫu trả về vận đơn `VD-1001` ở Kho Bắc Ninh. Đổi lịch mẫu chuyển từ `INPUT_REQUIRED` sang `COMPLETED`, với cùng `task_id` trong hai dòng log. [Tài liệu Google ADK](https://adk.dev/)

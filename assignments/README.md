@@ -89,3 +89,19 @@ Trong mỗi nhóm nên làm theo thứ tự 1 → 2 → 3. Bài tổng hợp C d
 ## Nộp bài
 
 Đẩy code lên repo GitHub của bạn, gửi link kèm kết quả `python grade.py`.
+
+### Kết quả tự chấm
+
+Chạy `python assignments/grade.py` từ gốc repo sau khi cài `assignments/requirements.txt`.
+Đã kiểm tra với Python 3.13, A2A SDK 1.4.1 và LangGraph 1.3.0.
+
+| Bài | Test qua | Điểm |
+|---|---:|---:|
+| A1 | 8/8 | 15/15 |
+| A2 | 7/7 | 20/20 |
+| A3 | 9/9 | 15/15 |
+| R1 | 8/8 | 15/15 |
+| R2 | 8/8 | 15/15 |
+| R3 | 8/8 | 20/20 |
+| **Tổng bài chính** | **48/48** | **100/100** |
+| Capstone | 6/6 | **+20/20** |
