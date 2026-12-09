@@ -7,6 +7,8 @@ agent được THẤY và GỌI tool nào, và ghi audit mọi lời gọi.
                 ├──  MiniMcpGateway ─┼── refunds  (issue_refund)   ← có side effect
   team-baocao ──┘   lọc + audit      └── reports  (revenue_report)
 
+Team CSKH cũng có thể tra cứu WeatherAPI qua weather server ở phần 02.
+
 Điểm cần thấy khi chạy:
   - list_tools của team-baocao KHÔNG có issue_refund — với team đó tool này không tồn tại.
   - call_tool tool không được cấp → bị chặn ở gateway, server refunds không hề nhận request.
@@ -28,11 +30,12 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent
+WEATHER_SERVER = HERE.parents[1] / "02-mcp-basics" / "weather_server.py"
 
 # Policy của gateway: team nào được dùng server nào (least privilege)
 POLICY: dict[str, set[str]] = {
-    "team-cskh": {"orders", "refunds"},
+    "team-cskh": {"orders", "refunds", "weather"},
     "team-baocao": {"orders", "reports"},
 }
 
@@ -48,7 +51,12 @@ class MiniMcpGateway:
 
     async def __aenter__(self) -> MiniMcpGateway:
         for name in self.servers:
-            params = StdioServerParameters(command=sys.executable, args=[str(HERE / "demo_servers.py"), name])
+            args = (
+                [str(WEATHER_SERVER)]
+                if name == "weather"
+                else [str(HERE / "demo_servers.py"), name]
+            )
+            params = StdioServerParameters(command=sys.executable, args=args)
             read, write = await self._stack.enter_async_context(stdio_client(params))
             session = await self._stack.enter_async_context(ClientSession(read, write))
             await session.initialize()
@@ -77,7 +85,7 @@ class MiniMcpGateway:
 
 
 async def main() -> None:
-    async with MiniMcpGateway(["orders", "refunds", "reports"]) as gw:
+    async with MiniMcpGateway(["orders", "refunds", "reports", "weather"]) as gw:
         print("=== list_tools qua gateway ===")
         for team in POLICY:
             print(f"  {team:<12} thấy: {', '.join(gw.list_tools(team))}")
@@ -85,9 +93,11 @@ async def main() -> None:
         print("\n=== call_tool qua gateway ===")
         calls = [
             ("team-cskh", "get_order", {"order_id": "LX-1024"}),
+            ("team-cskh", "get_weather", {"city": "Hanoi"}),
             ("team-cskh", "issue_refund", {"order_id": "LX-1024", "amount": 250000}),
             ("team-baocao", "revenue_report", {"month": "2026-11"}),
             ("team-baocao", "issue_refund", {"order_id": "LX-1024", "amount": 9000000}),
+            ("team-baocao", "get_weather", {"city": "Hanoi"}),
         ]
         for team, tool, args in calls:
             try:

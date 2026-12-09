@@ -1,6 +1,6 @@
 # 01 — Function Calling thuần (Google Gemini SDK)
 
-Tool `get_weather` được **định nghĩa schema thủ công** và **thực thi ngay trong app**.
+`get_weather` và `get_forecast` được **định nghĩa schema thủ công**. App thực thi hai tool bằng cách gọi WeatherAPI.com.
 Model chỉ quyết định gọi tool nào — app mới là nơi chạy.
 
 ```
@@ -15,10 +15,11 @@ User hỏi  →  Model quyết định gọi get_weather(city="Hà Nội")
 
 ## Cách chạy
 
-```bash
-pip install -r ../requirements.txt
-export GEMINI_API_KEY=...
-python weather_function_calling.py
+Điền `GEMINI_API_KEY` và `WEATHERAPI_KEY` vào `.env` ở gốc repo. Dự báo gồm ba ngày tính từ hôm nay.
+
+```powershell
+python -m pip install -r requirements.txt
+python .\01-function-calling\weather_function_calling.py
 ```
 
 ## File
@@ -157,7 +158,8 @@ get_weather_declaration = types.FunctionDeclaration(
 ```python
 # App phải CÓ hàm thật để chạy — model không chạy hàm này
 def get_weather(city: str) -> str:
-    return json.dumps({"city": city, "nhiệt_độ": "29°C", ...})
+    data = fetch_weather(city)["current"]
+    return json.dumps({"city": city, "nhiệt_độ": f"{data['temp_c']}°C"})
 ```
 
 **Phần 3 — Vòng lặp** (nhận yêu cầu → chạy → trả lại):

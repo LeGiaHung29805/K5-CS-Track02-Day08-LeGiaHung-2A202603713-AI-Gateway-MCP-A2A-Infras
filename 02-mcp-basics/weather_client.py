@@ -4,9 +4,7 @@
 (list_tools) tại runtime, rồi gọi tool (call_tool) để SERVER thực thi và trả
 kết quả về qua MCP.
 
-Ví dụ này không cần ANTHROPIC_API_KEY — nó cho thấy lớp giao thức MCP hoạt
-động độc lập với model. (Trong thực tế, một LLM sẽ dùng Function Calling để
-quyết định khi nào gọi tool đã khám phá được.)
+Server đọc WEATHERAPI_KEY ở .env gốc repo. Client sử dụng MCP trực tiếp.
 
 Cách chạy (cùng thư mục với weather_server.py, client tự khởi động server):
     pip install -r ../requirements.txt
@@ -39,6 +37,10 @@ async def main() -> None:
                 result = await session.call_tool("get_weather", {"city": city})
                 print(f"\ncall_tool get_weather(city={city!r}):")
                 print("  ->", result.content[0].text)
+
+            forecast = await session.call_tool("get_forecast", {"city": "Hanoi"})
+            print("\ncall_tool get_forecast(city='Hanoi'):")
+            print(forecast.content[0].text)
 
 
 if __name__ == "__main__":

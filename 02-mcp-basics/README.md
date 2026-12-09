@@ -12,28 +12,39 @@ weather_client.py                       weather_server.py
 └─────────────┘     stdio           └─────────────────┘
 ```
 
-## Cách chạy (không cần API key)
+## Cách chạy
+
+MCP server đọc `WEATHERAPI_KEY` từ `.env` ở gốc repo. Client gọi thời tiết hiện tại cho ba thành phố và dự báo ba ngày tính từ hôm nay cho Hà Nội.
 
 ```bash
 pip install -r ../requirements.txt
 python weather_client.py     # client tự khởi động weather_server.py
 ```
 
-Kết quả mong đợi:
+Ví dụ đầu ra. Số liệu thay đổi theo WeatherAPI.
 
 ```
 Tools server cung cấp:
   - get_weather: Lấy thời tiết hiện tại của một thành phố.
+  - get_forecast: Lấy dự báo 3 ngày tính từ hôm nay từ WeatherAPI.com.
 
 call_tool get_weather(city='Hanoi'):
-  -> Hanoi: 29°C, trời mưa
+  -> Hanoi: 25.6°C, Mưa lác đác gần đây
 
-call_tool get_weather(city='Danang'):
-  -> Danang: 30°C, nhiều mây
-
-call_tool get_weather(city='Haiphong'):
-  -> Haiphong: 33°C, mưa rào
+call_tool get_forecast(city='Hanoi'):
+Dự báo cho Hanoi (WeatherAPI.com)
+2026-12-09 — Mưa lác đác gần đây, 22.3°C - 30.3°C, độ ẩm 79%, khả năng mưa 55%
 ```
+
+## Chạy nhanh với Google ADK
+
+Từ gốc repo, chạy lệnh PowerShell sau. `uv` chuẩn bị thư viện, còn ADK tự khởi động MCP server qua STDIO. Demo dùng `gemini-3.5-flash-lite` cùng hai key đã cấu hình trong `.env` ở gốc repo.
+
+```powershell
+uv run --python 3.13 --with-requirements .\02-mcp-basics\requirements-adk.txt python .\02-mcp-basics\weather_adk.py
+```
+
+Lệnh mẫu hỏi thời tiết hiện tại và dự báo ba ngày của Hà Nội. Truyền một câu hỏi trong dấu ngoặc kép sau tên file để đổi câu hỏi. [Tài liệu Google ADK về MCP](https://adk.dev/tools-custom/mcp-tools/)
 
 ## Files
 
@@ -41,6 +52,7 @@ call_tool get_weather(city='Haiphong'):
 |---|---|
 | `weather_server.py` | MCP server — `@mcp.tool()` tự sinh schema từ type hints + docstring |
 | `weather_client.py` | MCP client — `list_tools` + `call_tool` qua stdio transport |
+| `weather_adk.py` | Google ADK dùng Gemini gọi các tool từ cùng MCP server |
 
 ---
 
@@ -198,7 +210,7 @@ Function Calling:                          MCP:
 
 ## MCP trong thực tế: kết hợp với LLM
 
-Ví dụ trên chỉ demo **lớp giao thức** (không cần API key). Trong production, MCP kết hợp với Function Calling:
+Ví dụ trên gọi MCP trực tiếp, còn server dùng WeatherAPI lấy số liệu. Trong production, MCP có thể kết hợp với Function Calling:
 
 ```
 ┌──────────────────────────────────────────────────────────┐

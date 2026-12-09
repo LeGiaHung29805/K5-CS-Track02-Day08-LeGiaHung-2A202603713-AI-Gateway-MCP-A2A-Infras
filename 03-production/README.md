@@ -24,6 +24,8 @@
 ## 3a. Authentication
 
 Server chạy qua **Streamable HTTP** thay vì stdio, kèm bearer token verification.
+Các server thời tiết ở phần này lấy dữ liệu từ WeatherAPI và đọc `WEATHERAPI_KEY` ở `.env` gốc repo.
+Client vẫn gửi bearer token MCP để truy cập `auth_server.py`.
 
 ```bash
 # Terminal 1 — khởi động server

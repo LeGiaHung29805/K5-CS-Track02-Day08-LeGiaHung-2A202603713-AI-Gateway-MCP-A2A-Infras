@@ -15,9 +15,15 @@ Cách chạy:
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime, timezone
+from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from weather_api import WeatherAPIError, current_weather_text, fetch_weather
 
 SERVER_VERSION = "2.0.0"
 
@@ -27,38 +33,11 @@ mcp = MCPServer(
     "Hỗ trợ get_weather (v1, backward compat) và get_weather_v2 (chi tiết hơn).",
 )
 
-_MOCK_DB = {
-    "Hanoi": {
-        "temp": 29,
-        "condition": "trời mưa",
-        "humidity": 82,
-        "wind_speed": 12,
-        "forecast": [
-            {"day": "tomorrow", "temp": 27, "condition": "mưa nhẹ"},
-            {"day": "day_after", "temp": 31, "condition": "nắng"},
-        ],
-    },
-    "Danang": {
-        "temp": 30,
-        "condition": "nhiều mây",
-        "humidity": 78,
-        "wind_speed": 10,
-        "forecast": [
-            {"day": "tomorrow", "temp": 32, "condition": "nắng"},
-            {"day": "day_after", "temp": 29, "condition": "mưa rào"},
-        ],
-    },
-}
-
-
 # ── Tool v1 (giữ nguyên cho backward compatibility) ──────────────────
 @mcp.tool()
 def get_weather(city: str) -> str:
     """[v1] Lấy thời tiết hiện tại — trả chuỗi đơn giản. Deprecated, dùng get_weather_v2."""
-    data = _MOCK_DB.get(city)
-    if data:
-        return f"{city}: {data['temp']}°C, {data['condition']}"
-    return f"{city}: 28°C, không có dữ liệu chi tiết"
+    return current_weather_text(city)
 
 
 # ── Tool v2 (thêm tính năng, không break v1) ─────────────────────────
@@ -75,29 +54,37 @@ def get_weather_v2(
         include_forecast: Có trả thêm dự báo 2 ngày tới không (mặc định: False)
         units: Đơn vị nhiệt độ — "celsius" hoặc "fahrenheit" (mặc định: celsius)
     """
-    data = _MOCK_DB.get(city)
-    if not data:
+    try:
+        report = fetch_weather(city, forecast=include_forecast)
+    except WeatherAPIError as exc:
         return json.dumps(
-            {"city": city, "error": "không có dữ liệu", "api_version": "2.0"},
+            {"city": city, "error": str(exc), "api_version": "2.0"},
             ensure_ascii=False,
         )
 
-    temp = data["temp"]
-    if units == "fahrenheit":
-        temp = round(temp * 9 / 5 + 32, 1)
-
+    current = report["current"]
+    unit_suffix = "f" if units == "fahrenheit" else "c"
     result: dict = {
         "api_version": "2.0",
         "city": city,
-        "temp": temp,
+        "temp": current[f"temp_{unit_suffix}"],
         "units": units,
-        "condition": data["condition"],
-        "humidity": data["humidity"],
-        "wind_speed_kmh": data["wind_speed"],
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "condition": current["condition"]["text"],
+        "humidity": current["humidity"],
+        "wind_speed_kmh": current["wind_kph"],
+        "timestamp": datetime.fromtimestamp(current["last_updated_epoch"], timezone.utc).isoformat(),
     }
     if include_forecast:
-        result["forecast"] = data["forecast"]
+        # Ngày đầu tiên là hôm nay; giao diện v2 trả hai ngày sau hôm nay.
+        days = report["forecast"]["forecastday"][1:]
+        result["forecast"] = [
+            {
+                "day": label,
+                "temp": item["day"][f"avgtemp_{unit_suffix}"],
+                "condition": item["day"]["condition"]["text"],
+            }
+            for label, item in zip(("tomorrow", "day_after"), days)
+        ]
 
     return json.dumps(result, ensure_ascii=False)
 

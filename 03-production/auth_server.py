@@ -18,10 +18,16 @@ Cách chạy:
 from __future__ import annotations
 
 import os
+import sys
+from pathlib import Path
 
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import MCPServer
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from weather_api import current_weather_text
 
 # --- Token store (production: dùng DB, Redis, hoặc JWT verification) ---
 VALID_TOKENS: dict[str, str] = {
@@ -54,17 +60,10 @@ mcp = MCPServer(
     token_verifier=StaticTokenVerifier(),
 )
 
-_MOCK_DB = {
-    "Hanoi": "29°C, trời mưa",
-    "Haiphong": "33°C, mưa rào",
-    "Danang": "30°C, nhiều mây",
-}
-
-
 @mcp.tool()
 def get_weather(city: str) -> str:
     """Lấy thời tiết hiện tại của một thành phố."""
-    return f"{city}: {_MOCK_DB.get(city, '28°C, không có dữ liệu chi tiết')}"
+    return current_weather_text(city)
 
 
 if __name__ == "__main__":

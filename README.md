@@ -53,15 +53,17 @@ day26-mcp/
 
 ## Quick start
 
+Các demo thời tiết ở phần 01–04 dùng `WEATHERAPI_KEY` trong `.env` ở gốc repo.
+Phần 01 đọc thêm `GEMINI_API_KEY` cũng từ file này. [Đăng ký WeatherAPI.com](https://www.weatherapi.com/signup)
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# MCP demo (không cần API key)
+# MCP demo (WeatherAPI)
 cd 02-mcp-basics && python weather_client.py
 
-# Function Calling (cần Gemini API key)
-export GEMINI_API_KEY=...
+# Function Calling (Gemini và WeatherAPI)
 cd 01-function-calling && python weather_function_calling.py
 
 # Production — Auth (2 terminal)
@@ -72,12 +74,14 @@ python auth_client.py              # terminal 2
 # Production — Tool Registry
 cd 03-production && python registry_client.py
 
-# Nền tảng agent (nâng cao) — không cần API key
+# Nền tảng agent — ví dụ OAuth audience chạy local
 pip install -r 04-platform/requirements.txt
 cd 04-platform/4c-oauth-audience && python audience_demo.py
 ```
 
 > Bước 04 xem hướng dẫn chạy từng demo trong [`04-platform/README.md`](04-platform/README.md).
+>
+> **Google ADK** có lệnh chạy nhanh cho [trợ lý thời tiết](02-mcp-basics/README.md#chạy-nhanh-với-google-adk) và hướng dẫn cho [demo A2A](assignments/a2a/README.md#demo-google-adk-với-gemini).
 >
 > **Bài tập** A2A & Agent Runtime: [`assignments/README.md`](assignments/README.md) —
 > `pip install -r assignments/requirements.txt`, rồi `cd assignments && python grade.py` để tự chấm.

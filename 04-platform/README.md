@@ -22,7 +22,7 @@ Nguyên tắc xuyên suốt: **auth, routing, budget, durable execution và appr
 pip install -r 04-platform/requirements.txt
 ```
 
-Tất cả demo **không cần API key, không cần server ngoài**.
+Demo thời tiết qua MCP Gateway dùng `WEATHERAPI_KEY` trong `.env` ở gốc repo. Các demo còn lại chạy với dịch vụ local hoặc dữ liệu minh hoạ.
 
 ## Các demo
 
@@ -70,8 +70,8 @@ t= 14s  team-baocao  → chat-backup
 
 ## 4b · MCP Gateway & admission gate
 
-- `mini_mcp_gateway.py`: gom 3 MCP server (orders, refunds, reports) sau một cửa. Team Báo cáo gọi `list_tools`
-  không thấy `issue_refund`; gọi thẳng thì bị chặn ở gateway, có audit log.
+- `mini_mcp_gateway.py` gom các MCP server orders, refunds, reports và weather. Team CSKH có quyền gọi
+  `get_weather` và `get_forecast` qua server của phần 02. Gateway ghi audit khi team Báo cáo thử gọi các tool ngoài quyền.
 - `admission_gate.py`: duyệt `02-mcp-basics/weather_server.py` → lưu fingerprint; server cùng tên đổi description
   (`weather_server_rugpull.py`) → **SUSPENDED** và in ra đoạn description bị chèn thêm.
 
